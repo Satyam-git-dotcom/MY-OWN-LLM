@@ -1,25 +1,26 @@
+function safeText(value){const el=document.createElement('span');el.textContent=String(value);return el.innerHTML}
 // ════════════════════════════════════════════════════════════
 //  Your OWN AI — Premium Client Logic Engine (PCA, Vis.js Network, RAG)
 // ════════════════════════════════════════════════════════════
 
-const API = 'http://localhost:8080';
+const API = location.protocol==='file:'?'http://localhost:8182':'';
 const DIMS = 16;
 
 // Cluster color mappings
-const COL = { 
-  cs: '#00f3ff', 
-  math: '#00ff88', 
-  food: '#ff9f00', 
-  sports: '#d600ff', 
-  doc: '#ff0077', 
-  default: '#a0a0a0' 
+const COL = {
+  cs: '#ffffff',
+  math: '#bbbbbb',
+  food: '#888888',
+  sports: '#dddddd',
+  doc: '#999999',
+  default: '#a0a0a0'
 };
 
 const DIM_COL = [
-  '#00f3ff','#00f3ff','#00f3ff','#00f3ff',
-  '#00ff88','#00ff88','#00ff88','#00ff88',
-  '#ff9f00','#ff9f00','#ff9f00','#ff9f00',
-  '#d600ff','#d600ff','#d600ff','#d600ff'
+  '#ffffff','#ffffff','#ffffff','#ffffff',
+  '#bbbbbb','#bbbbbb','#bbbbbb','#bbbbbb',
+  '#888888','#888888','#888888','#888888',
+  '#dddddd','#dddddd','#dddddd','#dddddd'
 ];
 
 // Keywords for mock 16D semantic vectors mapping (for demo vectors)
@@ -60,14 +61,14 @@ let sparklineWaves = {
 function pca2D(embs) {
   const n = embs.length, d = embs[0].length;
   if (n < 2) return embs.map(() => [0, 0]);
-  
+
   const mean = new Array(d).fill(0);
   for (const e of embs) {
     for (let i = 0; i < d; i++) mean[i] += e[i] / n;
   }
-  
+
   const X = embs.map(e => e.map((v, i) => v - mean[i]));
-  
+
   function powerIter(X, excl) {
     let v = new Array(d).fill(0).map(() => Math.random() - 0.5);
     if (excl) {
@@ -76,7 +77,7 @@ function pca2D(embs) {
     }
     let nrm = Math.sqrt(v.reduce((s, vi) => s + vi * vi, 0));
     v = v.map(vi => vi / nrm);
-    
+
     for (let it = 0; it < 200; it++) {
       const Xv = X.map(xi => xi.reduce((s, xij, j) => s + xij * v[j], 0));
       const nv = new Array(d).fill(0);
@@ -95,7 +96,7 @@ function pca2D(embs) {
     }
     return v;
   }
-  
+
   const pc1 = powerIter(X, null);
   const pc2 = powerIter(X, pc1);
   return X.map(x => [
@@ -108,13 +109,13 @@ function pca2D(embs) {
 function textToEmbedding(text) {
   const t = text.toLowerCase(), ws = t.split(/\s+/);
   const s = { cs: 0, math: 0, food: 0, sports: 0 };
-  
+
   for (const w of ws) {
     for (const [cat, kws] of Object.entries(KW)) {
       for (const kw of kws) {
-        if (w.includes(kw) || kw.startsWith(w)) { 
-          s[cat] += 0.35; 
-          break; 
+        if (w.includes(kw) || kw.startsWith(w)) {
+          s[cat] += 0.35;
+          break;
         }
       }
     }
@@ -122,7 +123,7 @@ function textToEmbedding(text) {
   const mx = Math.max(...Object.values(s), 0.01);
   const n = v => Math.min(v / mx * 0.88, 0.94);
   const jitter = () => (Math.random() - 0.5) * 0.04;
-  
+
   const emb = new Array(16).fill(0.08);
   const fill = (i, score) => {
     if (score < 0.01) return;
@@ -146,10 +147,9 @@ let bounds = { minX: -1, maxX: 1, minY: -1, maxY: 1 };
 
 function resize() {
   if (!sc || !sc.parentElement) return;
-  const r = sc.parentElement.getBoundingClientRect();
-  sc.width = r.width;
-  sc.height = r.height;
+  drawFrame()
 }
+
 window.addEventListener('resize', resize);
 
 function w2c(wx, wy) {
@@ -184,21 +184,21 @@ function toggleResonantSound() {
   const icon = document.getElementById('soundIcon');
   const text = document.getElementById('soundText');
   if (!btn || !icon || !text) return;
-  
+
   if (soundEnabled) {
     text.textContent = 'Audio: Enabled';
     btn.className = "btn-xs border border-primary p-xs text-background bg-primary font-label-mono text-[10px] flex items-center outline-none";
-    
+
     if (!audioCtx) {
       audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     }
-    
+
     const playIntro = () => {
       playChime(330, 0.25, 0.35);
       setTimeout(() => playChime(440, 0.25, 0.35), 100);
       setTimeout(() => playChime(550, 0.35, 0.35), 200);
     };
-    
+
     if (audioCtx.state === 'suspended') {
       audioCtx.resume().then(playIntro).catch(playIntro);
     } else {
@@ -216,26 +216,26 @@ function playChime(frequency, duration, volume) {
     if (!audioCtx) {
       audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     }
-    
+
     const playNode = () => {
       const osc = audioCtx.createOscillator();
       const gain = audioCtx.createGain();
-      
+
       osc.type = 'sine';
       osc.frequency.setValueAtTime(frequency, audioCtx.currentTime);
-      
+
       const now = audioCtx.currentTime;
       gain.gain.setValueAtTime(0.0001, now);
       gain.gain.linearRampToValueAtTime(volume * 0.4, now + 0.02);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
-      
+
       osc.connect(gain);
       gain.connect(audioCtx.destination);
-      
+
       osc.start(now);
       osc.stop(now + duration);
     };
-    
+
     if (audioCtx.state === 'suspended') {
       audioCtx.resume().then(playNode);
     } else {
@@ -251,11 +251,11 @@ function pushSparklineData(cosine, euclidean, manhattan) {
   sparklineWaves.cosine.shift(); sparklineWaves.cosine.push(cosine);
   sparklineWaves.euclidean.shift(); sparklineWaves.euclidean.push(euclidean);
   sparklineWaves.manhattan.shift(); sparklineWaves.manhattan.push(manhattan);
-  
+
   document.getElementById('cosineVal').textContent = cosine.toFixed(4);
   document.getElementById('euclideanVal').textContent = euclidean.toFixed(4);
   document.getElementById('manhattanVal').textContent = manhattan.toFixed(4);
-  
+
   drawSparkline('cosineCvs', sparklineWaves.cosine, '#ffffff');
   drawSparkline('euclideanCvs', sparklineWaves.euclidean, '#cccccc');
   drawSparkline('manhattanCvs', sparklineWaves.manhattan, '#888888');
@@ -268,10 +268,10 @@ function drawSparkline(cvsId, data, color) {
   cvs.width = W; cvs.height = H;
   const vx = cvs.getContext('2d');
   vx.clearRect(0, 0, W, H);
-  
+
   vx.fillStyle = 'rgba(0,0,0,0.18)';
   vx.fillRect(0, 0, W, H);
-  
+
   vx.strokeStyle = color;
   vx.lineWidth = 1.6;
   vx.beginPath();
@@ -279,7 +279,7 @@ function drawSparkline(cvsId, data, color) {
   const maxVal = Math.max(...data, 0.001);
   const minVal = Math.min(...data, 0);
   const range = maxVal - minVal || 1;
-  
+
   data.forEach((val, i) => {
     const x = i * step;
     const y = H - 3 - ((val - minVal) / range) * (H - 6);
@@ -287,7 +287,7 @@ function drawSparkline(cvsId, data, color) {
     else vx.lineTo(x, y);
   });
   vx.stroke();
-  
+
   vx.fillStyle = color + '12';
   vx.lineTo(W, H);
   vx.lineTo(0, H);
@@ -295,175 +295,71 @@ function drawSparkline(cvsId, data, color) {
   vx.fill();
 }
 
-function updateParticleBounds() {}
-
-function drawFrame() {
-  if (activeVisualMode === 'pca' && sc) {
-    ctx.clearRect(0, 0, sc.width, sc.height);
-    ctx.fillStyle = '#0a0a0a'; // Pitch black background
-    ctx.fillRect(0, 0, sc.width, sc.height);
-    
-    // Draw Grid Coordinates
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.02)';
-    ctx.lineWidth = 1.0;
-    for (let i = 1; i <= 7; i++) {
-      const tx = (i / 8) * sc.width;
-      const ty = (i / 8) * sc.height;
-      ctx.beginPath(); ctx.moveTo(tx, 0); ctx.lineTo(tx, sc.height); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(0, ty); ctx.lineTo(sc.width, ty); ctx.stroke();
-    }
-    
-    // Axis legends
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '600 11.5px Space Grotesk, sans-serif';
-    ctx.fillText('Latent Dimension 1 (PC₁ / ProjX)', sc.width / 2 - 90, sc.height - 24);
-    
-    ctx.save();
-    ctx.translate(28, sc.height / 2 + 80);
-    ctx.rotate(-Math.PI / 2);
-    ctx.fillText('Latent Dimension 2 (PC₂ / ProjY)', 0, 0);
-    ctx.restore();
-    
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '700 14.5px Space Grotesk, sans-serif';
-    ctx.fillText('Vectorial Resonance Projections', 32, 38);
-    
-    // Render swarming particles orbiting nodes
-    if (pcaPoints.length > 0) {
-      if (particles.length === 0) initParticles();
-      
-      const threshold = parseFloat(document.getElementById('thresholdSlider')?.value || 0.35);
-      
-      particles.forEach((p, idx) => {
-        p.nodeIndex = idx % pcaPoints.length;
-        const node = pcaPoints[p.nodeIndex];
-        const [nx, ny] = w2c(node.x, node.y);
-        
-        p.angle += p.speed;
-        const radius = p.radius * threshold * 1.8;
-        const px = nx + Math.cos(p.angle) * radius;
-        const py = ny + Math.sin(p.angle) * radius;
-        
-        const col = COL[node.item.category] || COL.default;
-        ctx.fillStyle = col;
-        ctx.globalAlpha = p.opacity * (soundEnabled ? 1.0 : 0.7);
-        ctx.beginPath();
-        ctx.arc(px, py, p.size, 0, Math.PI * 2);
-        ctx.fill();
-      });
-      ctx.globalAlpha = 1.0;
-    }
-    
-    // Draw Bezier linking curves from Query Probe
-    if (queryPt && hitIds.size > 0) {
-      const [qx, qy] = w2c(queryPt.x, queryPt.y);
-      for (const pt of pcaPoints) {
-        if (!hitIds.has(pt.item.id)) continue;
-        const [px, py] = w2c(pt.x, pt.y);
-        
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.15)';
-        ctx.lineWidth = 1.2;
-        ctx.setLineDash([3, 5]);
-        ctx.beginPath();
-        ctx.moveTo(qx, qy);
-        
-        const cx1 = qx + (px - qx) * 0.25 + Math.sin(pulse) * 12;
-        const cy1 = qy + (py - qy) * 0.75 + Math.cos(pulse) * 12;
-        ctx.quadraticCurveTo(cx1, cy1, px, py);
-        ctx.stroke();
-        ctx.setLineDash([]);
-      }
-    }
-    
-    // Draw vector cluster nodes
-    for (const pt of pcaPoints) {
-      const [cx, cy] = w2c(pt.x, pt.y);
-      const col = COL[pt.item.category] || COL.default;
-      const isHit = hitIds.has(pt.item.id);
-      const r = isHit ? 9 : 5.5;
-      
-      // Orbit concentric geometric rings
-      if (isHit) {
-        const pr = r + 9 + Math.sin(pulse * 1.8) * 4.5;
-        ctx.save();
-        ctx.shadowColor = col;
-        ctx.shadowBlur = 12;
-        ctx.beginPath(); ctx.arc(cx, cy, pr, 0, 2 * Math.PI);
-        ctx.strokeStyle = col + '88';
-        ctx.lineWidth = 1.5;
-        ctx.stroke();
-        ctx.restore();
-      }
-      
-      // Radiant multi-layered glow
-      ctx.save();
-      const grd = ctx.createRadialGradient(cx, cy, 0, cx, cy, r * 3.5);
-      grd.addColorStop(0, col + (isHit ? 'bb' : '66'));
-      grd.addColorStop(0.4, col + (isHit ? '55' : '22'));
-      grd.addColorStop(1, 'transparent');
-      ctx.beginPath(); ctx.arc(cx, cy, r * 3.5, 0, 2 * Math.PI);
-      ctx.fillStyle = grd;
-      ctx.fill();
-      ctx.restore();
-      
-      // Glowing Core Dot
-      ctx.save();
-      ctx.shadowColor = col;
-      ctx.shadowBlur = isHit ? 18 : 10;
-      ctx.beginPath(); ctx.arc(cx, cy, r, 0, 2 * Math.PI);
-      ctx.fillStyle = col;
-      ctx.fill();
-      ctx.restore();
-      
-      if (hoverItem && hoverItem.id === pt.item.id) {
-        ctx.save();
-        ctx.shadowColor = col;
-        ctx.shadowBlur = 12;
-        ctx.beginPath(); ctx.arc(cx, cy, r + 5, 0, 2 * Math.PI);
-        ctx.strokeStyle = col;
-        ctx.lineWidth = 2.0;
-        ctx.stroke();
-        ctx.restore();
-      }
-    }
-    
-    // Draw query marker
-    if (queryPt) {
-      const [qx, qy] = w2c(queryPt.x, queryPt.y);
-      ctx.save();
-      ctx.translate(qx, qy);
-      ctx.shadowColor = '#fff';
-      ctx.shadowBlur = 18;
-      ctx.beginPath();
-      for (let i = 0; i < 10; i++) {
-        const a = (i * Math.PI / 5) - Math.PI / 2;
-        const rr = i % 2 === 0 ? 12 : 5;
-        if (i === 0) ctx.moveTo(Math.cos(a) * rr, Math.sin(a) * rr);
-        else ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
-      }
-      ctx.closePath();
-      ctx.fillStyle = '#fff';
-      ctx.fill();
-      ctx.shadowBlur = 0;
-      ctx.restore();
-      
-      ctx.fillStyle = '#ffffff';
-      ctx.font = '700 11.5px Space Grotesk, sans-serif';
-      ctx.fillText('Query Probe', qx + 18, qy + 4);
-    }
-    
-    if (!pcaPoints.length) {
-      ctx.fillStyle = '#ffffff';
-      ctx.font = '600 13.5px Space Grotesk, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('Connecting to VectorDB Server...', sc.width / 2, sc.height / 2);
-      ctx.textAlign = 'left';
-    }
-  }
-  pulse += 0.04;
-  requestAnimationFrame(drawFrame);
+const pref=matchMedia('(prefers-reduced-motion: reduce)'),params=new URLSearchParams(location.search)
+const quiet=()=>pref.matches||params.get('reduce')==='1'
+const accent='#c1ff47'
+function motionMode(){
+ document.documentElement.classList.toggle('quiet',quiet())
+ if(quiet())document.getAnimations().forEach(a=>{if(a.playState==='running')a.finish()})
 }
-
+pref.addEventListener('change',motionMode);motionMode()
+function reveal(el){
+ if(!el)return
+ const anim=el.animate(quiet()?[{opacity:.6},{opacity:1}]:[{opacity:.15,transform:'translateY(7px)'},{opacity:1,transform:'none'}],{duration:quiet()?140:350,easing:'cubic-bezier(.2,.75,.3,1)'})
+ if(params.has('t')){anim.pause();anim.currentTime=Number(params.get('t'))*1000}
+}
+const readout=document.getElementById('readout')
+function inspect(id){
+ const item=allItems.find(v=>v.id===id)
+ if(item)readout.textContent='#'+id+' · '+item.category.toUpperCase()+' — '+item.metadata
+}
+function updateParticleBounds(){drawFrame()}
+let screenPoints=[]
+function drawFrame(){
+ if(activeVisualMode!=='pca'||!sc.clientWidth)return
+ const w=sc.clientWidth,h=sc.clientHeight,ratio=Math.min(devicePixelRatio,2)
+ sc.width=w*ratio;sc.height=h*ratio;ctx.scale(ratio,ratio)
+ ctx.fillStyle='#101111';ctx.fillRect(0,0,w,h)
+ ctx.fillStyle='#363736'
+ for(let x=12;x<w;x+=20)for(let y=12;y<h;y+=20)ctx.fillRect(x,y,1.3,1.3)
+ const gap=Math.min(40,Math.sqrt(w*h/Math.max(1,pcaPoints.length))*.43)
+ const nodes=screenPoints=pcaPoints.map(({x,y,item})=>({item,x:24+(x-bounds.minX)/(bounds.maxX-bounds.minX)*(w-48),y:32+(bounds.maxY-y)/(bounds.maxY-bounds.minY)*(h-60)}))
+ for(let k=0;k<12;k++)for(let i=0;i<nodes.length;i++){
+ const a=nodes[i]
+ for(let j=i+1;j<nodes.length;j++){
+ const b=nodes[j],dx=b.x-a.x||.1,dy=b.y-a.y||.1,d=Math.hypot(dx,dy)
+ if(d<gap){const f=(gap-d)*.51/d;a.x-=dx*f;a.y-=dy*f;b.x+=dx*f;b.y+=dy*f}
+ }
+ a.x=Math.min(w-22,Math.max(22,a.x));a.y=Math.min(h-20,Math.max(36,a.y))
+ }
+ const limit=Number(document.getElementById('thresholdSlider').value)
+ const dot=(a,b)=>a.reduce((s,n,i)=>s+n*b[i],0)
+ for(let i=0;i<nodes.length;i++){
+ const a=nodes[i],u=a.item.embedding
+ for(const b of nodes.slice(i+1)){
+ const v=b.item.embedding,sim=dot(u,v)/Math.sqrt(dot(u,u)*dot(v,v))
+ if(sim>=limit){ctx.strokeStyle=hitIds.has(a.item.id)&&hitIds.has(b.item.id)?'#c1ff4780':'#ffffff38';ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke()}
+ }}
+ ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 12px Arial'
+ for(const {x,y,item} of nodes){
+ const hit=hitIds.has(item.id),focus=hoverItem?.id===item.id
+ ctx.beginPath();ctx.arc(x,y,hit?15:12,0,7);ctx.fillStyle=hit?accent:'#202223';ctx.fill()
+ ctx.strokeStyle=focus?accent:hit?'#101010':'#aaa';ctx.lineWidth=focus?3:1;ctx.stroke()
+ if(hit){ctx.beginPath();ctx.arc(x,y,18,0,7);ctx.strokeStyle=accent;ctx.stroke()}
+ ctx.fillStyle=hit?'black':'white';ctx.fillText(item.id,x,y+.6)
+ }
+ ctx.textAlign='left';ctx.fillStyle='#aaa';ctx.font='12px Arial'
+ ctx.fillText(activeProjection.toUpperCase()+'   /   '+nodes.length+' vectors',14,17)
+}
+sc.tabIndex=0
+sc.setAttribute('aria-label','Projected vectors. Use left and right arrow keys to inspect points.')
+let cursor=-1
+sc.onkeydown=e=>{
+ if(!['ArrowLeft','ArrowRight'].includes(e.key)||!allItems.length)return
+ e.preventDefault();cursor=(cursor+(e.key==='ArrowRight'?1:-1)+allItems.length)%allItems.length
+ hoverItem=allItems[cursor];inspect(hoverItem.id);drawFrame()
+}
+sc.onclick=e=>{const pt=screenPoints.find(n=>Math.hypot(n.x-e.offsetX,n.y-e.offsetY)<19);if(pt)inspect(pt.item.id)}
 // Hover/move event bindings
 if (sc) {
   sc.addEventListener('mousemove', e => {
@@ -471,19 +367,19 @@ if (sc) {
     const rect = sc.getBoundingClientRect();
     const mx = e.clientX - rect.left;
     const my = e.clientY - rect.top;
-    
+
     let oldHover = hoverItem;
     hoverItem = null;
     let best = 24;
-    for (const pt of pcaPoints) {
-      const [cx, cy] = w2c(pt.x, pt.y);
+    for (const pt of screenPoints) {
+      const [cx,cy]=[pt.x,pt.y];
       const d = Math.hypot(mx - cx, my - cy);
       if (d < best) {
         best = d;
         hoverItem = pt.item;
       }
     }
-    
+
     if (hoverItem && (!oldHover || oldHover.id !== hoverItem.id)) {
       let freq = 330;
       if (hoverItem.category === 'cs') freq = 523.25;
@@ -491,24 +387,24 @@ if (sc) {
       if (hoverItem.category === 'food') freq = 659.25;
       if (hoverItem.category === 'sports') freq = 783.99;
       if (hoverItem.category === 'doc') freq = 880.00;
-      
-      playChime(freq, 0.45, 0.35);
+
+      playChime(freq, 0.45, 0.35);inspect(hoverItem.id);drawFrame();
     }
-    
+
     const tip = document.getElementById('tip');
     if (hoverItem && tip) {
       const col = COL[hoverItem.category] || COL.default;
-      tip.style.display = 'block';
+      tip.style.display = 'none';
       tip.style.left = (e.clientX + 16) + 'px';
       tip.style.top = (e.clientY - 12) + 'px';
-      tip.innerHTML = `<span style="font-weight:700;color:${col}">[${hoverItem.category.toUpperCase()}]</span><br>${hoverItem.metadata}`;
+      tip.innerHTML = `<span style="font-weight:700;color:${col}">[${hoverItem.category.toUpperCase()}]</span><br>${safeText(hoverItem.metadata)}`;
     } else if (tip) {
       tip.style.display = 'none';
     }
   });
 
   sc.addEventListener('mouseleave', () => {
-    hoverItem = null;
+    hoverItem = null;drawFrame();
     const tip = document.getElementById('tip');
     if (tip) tip.style.display = 'none';
   });
@@ -518,134 +414,49 @@ if (sc) {
 function renderHnswNetwork(data, layer) {
   const container = document.getElementById('hnswNetwork');
   if (!data || !container) return;
-  
+
   const filteredNodes = data.nodes.filter(n => n.maxLyr >= layer);
   const filteredEdges = data.edges.filter(e => e.lyr === layer);
-  
-  const isL = document.body.classList.contains('light-theme');
-  
-  const nodes = new vis.DataSet(filteredNodes.map(n => {
-    const col = COL[n.category] || COL.default;
-    const isHit = hitIds.has(n.id);
-    return {
-      id: n.id,
-      label: `#${n.id}`,
-      title: `[${n.category.toUpperCase()}] ${n.metadata} (Max Layer: L${n.maxLyr})`,
-      color: {
-        background: col,
-        border: isHit ? (isL ? '#000000' : '#ffffff') : 'rgba(0,0,0,0.5)',
-        highlight: { background: col, border: isL ? '#000000' : '#ffffff' }
-      },
-      shape: 'dot',
-      size: isHit ? 30 : 18,
-      font: { color: isL ? '#111111' : '#ececf1', face: 'Space Grotesk', size: 12, vadjust: -22 }
-    };
-  }));
-  
-  const edges = new vis.DataSet(filteredEdges.map(e => {
-    const isHit = searchResults.some(r => r.id === e.src || r.id === e.dst);
-    return {
-      id: `edge-${e.src}-${e.dst}-${e.lyr}`,
-      from: e.src,
-      to: e.dst,
-      color: {
-        color: isHit ? (isL ? '#000000' : '#ffffff') : (isL ? 'rgba(0, 0, 0, 0.12)' : 'rgba(255, 255, 255, 0.12)'),
-        highlight: isL ? '#000000' : '#ffffff'
-      },
-      width: isHit ? 3.5 : 1.2,
-      smooth: { type: 'continuous' }
-    };
-  }));
-  
-  const visData = { nodes, edges };
-  const options = {
-    physics: {
-      solver: 'forceAtlas2Based',
-      forceAtlas2Based: {
-        gravitationalConstant: -48,
-        centralGravity: 0.006,
-        springLength: 180,
-        springConstant: 0.06
-      },
-      stabilization: { iterations: 120, updateInterval: 25 }
-    },
-    interaction: {
-      hover: true,
-      tooltipDelay: 100,
-      dragNodes: true,
-      zoomView: true
-    }
-  };
-  
-  visNetworkInstance = new vis.Network(container, visData, options);
-  
-  visNetworkInstance.on("hoverNode", function (params) {
-    const nodeId = params.node;
-    const nodeVal = data.nodes.find(n => n.id === nodeId);
-    if (nodeVal) {
-      const tip = document.getElementById('tip');
-      if (tip) {
-        const col = COL[nodeVal.category] || COL.default;
-        tip.style.display = 'block';
-        tip.innerHTML = `<span style="font-weight:700;color:${col}">[${nodeVal.category.toUpperCase()}] ID: #${nodeVal.id}</span><br>${nodeVal.metadata}<br><span style="color:var(--text-muted)">Max Layer: L${nodeVal.maxLyr}</span>`;
-        
-        const domRect = container.getBoundingClientRect();
-        const pointer = visNetworkInstance.canvasToDOM(visNetworkInstance.getBody().nodes[nodeId]);
-        tip.style.left = (domRect.left + pointer.x + 18) + 'px';
-        tip.style.top = (domRect.top + pointer.y - 12) + 'px';
-      }
-    }
-  });
-  
-  visNetworkInstance.on("blurNode", function () {
-    const tip = document.getElementById('tip');
-    if (tip) tip.style.display = 'none';
-  });
-}
 
-function animateHnswPath(path) {
-  if (!visNetworkInstance || !path || path.length === 0) return;
-  let stepIdx = 0;
-  
-  function nextStep() {
-    if (stepIdx >= path.length || !visNetworkInstance) return;
-    
-    const step = path[stepIdx];
-    const edgeId = `edge-${Math.min(step.fromId, step.toId)}-${Math.max(step.fromId, step.toId)}-${step.layer}`;
-    
-    try {
-      if (visNetworkInstance.body.data.edges.get(edgeId)) {
-        visNetworkInstance.body.data.edges.update({
-          id: edgeId,
-          color: { color: '#ffffff' },
-          width: 5.0
-        });
-      }
-      
-      const toNode = visNetworkInstance.body.data.nodes.get(step.toId);
-      if (toNode) {
-        visNetworkInstance.body.data.nodes.update({
-          id: step.toId,
-          size: 26,
-          color: { border: '#ffffff' }
-        });
-      }
-      
-      visNetworkInstance.focus(step.toId, {
-        scale: 1.25,
-        animation: { duration: 350, easingFunction: 'easeInOutQuad' }
-      });
-    } catch (e) {
-      console.warn("Vis.js edge highlight error: " + e);
-    }
-    
-    stepIdx++;
-    setTimeout(nextStep, 500);
-  }
-  
-  setTimeout(nextStep, 400);
+  if(visNetworkInstance)visNetworkInstance.destroy()
+  setPicker(filteredNodes);const count=filteredNodes.length,sorted=filteredNodes.slice().sort((a,b)=>a.category.localeCompare(b.category)||a.id-b.id)
+  const width=container.clientWidth,height=container.clientHeight
+  const nodes=new vis.DataSet(sorted.map((n,i)=>{
+    const a=i*2*Math.PI/count-Math.PI/2,hit=hitIds.has(n.id)
+    return {id:n.id,label:String(n.id),x:Math.cos(a)*Math.max(115,width*.41),y:Math.sin(a)*Math.max(110,height*.35),
+      shape:'circle',margin:hit?10:7,borderWidth:hit?3:1,
+      font:{color:hit?'#080808':'white',size:15,face:'Arial'},
+      color:{background:hit?accent:'#1b1d1c',border:hit?'white':'#aaa',highlight:{background:hit?accent:'#303331',border:accent},hover:{background:hit?accent:'#303331',border:accent}}}
+  }))
+  const edges=new vis.DataSet(filteredEdges.map(e=>({
+    id:'edge-'+Math.min(e.src,e.dst)+'-'+Math.max(e.src,e.dst)+'-'+e.lyr,from:e.src,to:e.dst,
+    color:{color:hitIds.has(e.src)&&hitIds.has(e.dst)?'#c1ff4788':'#ffffff26',highlight:accent,hover:accent},width:1
+  })))
+  visNetworkInstance=new vis.Network(container,{nodes,edges},{physics:false,edges:{smooth:false},interaction:{hover:true,dragNodes:true,zoomView:true}})
+  visNetworkInstance.fit({animation:false})
+  visNetworkInstance.on('selectNode',e=>inspect(e.nodes[0]))
+  visNetworkInstance.on('hoverNode',e=>inspect(e.node))
+  readout.textContent=count+' nodes · '+filteredEdges.length+' links · Select a node to inspect its connections.'
+  reveal(container)
 }
-
+function animateHnswPath(path){
+ const net=visNetworkInstance
+ if(!net)return
+ const links=path.filter(p=>p.layer===selectedHnswLayer).map(p=>'edge-'+Math.min(p.fromId,p.toId)+'-'+Math.max(p.fromId,p.toId)+'-'+p.layer)
+ if(quiet()||params.has('t')||params.has('q'))return
+ const edges=net.body.data.edges
+ function step(i){
+  if(net!==visNetworkInstance||quiet()||i>=Math.min(links.length,14))return
+  const edge=edges.get(links[i])
+  if(edge)edges.update({id:edge.id,color:{color:accent},width:2})
+  setTimeout(()=>{
+   if(net!==visNetworkInstance)return
+   if(edge)edges.update(edge)
+   step(i+1)
+  },145)
+ }
+ step(0)
+}
 // ── PROJECTIONS & SCALES ──
 function switchProjection(proj) {
   activeProjection = proj;
@@ -660,19 +471,19 @@ function switchProjection(proj) {
       }
     }
   });
-  
+
   reprojectPoints();
 }
 
 function reprojectPoints() {
-  if (allItems.length < 2) return;
+  if(allItems.length<2){pcaPoints=allItems.map(item=>({item,x:0,y:0}));bounds={minX:-1,maxX:1,minY:-1,maxY:1};drawFrame();return}
   const pcaCoords = pca2D(allItems.map(v => v.embedding));
   const density = parseFloat(document.getElementById('densitySlider')?.value || 0.6);
-  
+
   pcaPoints = allItems.map((item, i) => {
     let x = pcaCoords[i][0];
     let y = pcaCoords[i][1];
-    
+
     if (activeProjection === 'tsne') {
       const r = Math.hypot(x, y);
       const theta = Math.atan2(y, x) + 0.65;
@@ -685,7 +496,7 @@ function reprojectPoints() {
     }
     return { x, y, item };
   });
-  
+
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
   for (const p of pcaPoints) {
     x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x);
@@ -693,13 +504,13 @@ function reprojectPoints() {
   }
   const px = (x1 - x0) * 0.22 || 0.1;
   const py = (y1 - y0) * 0.22 || 0.1;
-  bounds = { minX: x0 - px, maxX: x1 + px, minY: y0 - py, maxY: y1 + py };
+  bounds = { minX: x0 - px, maxX: x1 + px, minY: y0 - py, maxY: y1 + py };drawFrame();
 }
 
 async function loadItems() {
   try {
     const r = await fetch(API + '/items');
-    allItems = await r.json();
+    allItems = await r.json();setPicker(allItems);
     reprojectPoints();
     const statsLabel = document.getElementById('statsLabel');
     if (statsLabel) statsLabel.textContent = `${allItems.length} vectors · ${DIMS} dims`;
@@ -710,7 +521,7 @@ async function loadHnswStats() {
   try {
     const r = await fetch(API + '/hnsw-info');
     hnswInfoData = await r.json();
-    
+
     const maxN = hnswInfoData.nodesPerLayer[0] || 1;
     const breakdown = document.getElementById('layersBreakdown');
     if (breakdown) {
@@ -727,14 +538,14 @@ async function loadHnswStats() {
           </div>`;
       }).reverse().join('');
     }
-    
+
     const pillsContainer = document.getElementById('layerPillsContainer');
     if (pillsContainer) {
       pillsContainer.innerHTML = hnswInfoData.nodesPerLayer.map((cnt, lyr) => {
-        return `<div class="cursor-pointer px-sm py-[2px] font-label-mono text-[10px] ${lyr === selectedHnswLayer ? 'bg-primary text-background' : 'text-on-surface-variant hover:text-primary'}" onclick="selectHnswLayer(${lyr})">L${lyr}</div>`;
+        return `<button class="cursor-pointer px-sm py-[2px] font-label-mono text-[10px] ${lyr === selectedHnswLayer ? 'bg-primary text-background' : 'text-on-surface-variant hover:text-primary'}" onclick="selectHnswLayer(${lyr})">L${lyr}</button>`;
       }).reverse().join('');
     }
-    
+
     if (activeVisualMode === 'hnsw') {
       renderHnswNetwork(hnswInfoData, selectedHnswLayer);
     }
@@ -747,7 +558,7 @@ function selectHnswLayer(layer) {
     const pillsContainer = document.getElementById('layerPillsContainer');
     if (pillsContainer) {
       pillsContainer.innerHTML = hnswInfoData.nodesPerLayer.map((cnt, lyr) => {
-        return `<div class="cursor-pointer px-sm py-[2px] font-label-mono text-[10px] ${lyr === selectedHnswLayer ? 'bg-primary text-background' : 'text-on-surface-variant hover:text-primary'}" onclick="selectHnswLayer(${lyr})">L${lyr}</div>`;
+        return `<button class="cursor-pointer px-sm py-[2px] font-label-mono text-[10px] ${lyr === selectedHnswLayer ? 'bg-primary text-background' : 'text-on-surface-variant hover:text-primary'}" onclick="selectHnswLayer(${lyr})">L${lyr}</button>`;
       }).reverse().join('');
     }
     renderHnswNetwork(hnswInfoData, selectedHnswLayer);
@@ -770,21 +581,21 @@ async function runSearch() {
     clearBtn.style.display = text ? 'flex' : 'none';
   }
   if (!text) return;
-  
+
   const emb = textToEmbedding(text);
   const metric = document.getElementById('metric').value;
-  
+
   const url = `${API}/search?v=${emb.join(',')}&k=5&metric=${metric}&algo=${selAlgo}`;
   try {
     const r = await fetch(url);
     const data = await r.json();
-    
+
     searchResults = data.results || [];
     hitIds = new Set(searchResults.map(r => r.id));
-    
+
     playChime(660, 0.45, 0.45);
     setTimeout(() => playChime(880, 0.6, 0.45), 150);
-    
+
     let cosDist = 0.95, eucDist = 0.12, manDist = 0.08;
     if (searchResults.length > 0) {
       const firstHit = searchResults[0];
@@ -803,7 +614,7 @@ async function runSearch() {
       }
     }
     pushSparklineData(Math.max(0.0001, cosDist), Math.max(0.0001, eucDist), Math.max(0.0001, manDist));
-    
+
     if (searchResults.length > 0) {
       let sx = 0, sy = 0, sw = 0;
       for (let i = 0; i < Math.min(3, searchResults.length); i++) {
@@ -818,12 +629,12 @@ async function runSearch() {
         queryPt = { x: sx / sw + (Math.random() - 0.5) * 0.015, y: sy / sw + (Math.random() - 0.5) * 0.015 };
       }
     }
-    
+
     renderResults(searchResults);
-    
-    if (activeVisualMode === 'hnsw' && data.traversalPath && data.traversalPath.length > 0) {
+
+    if (activeVisualMode === 'hnsw') {
       await loadHnswStats();
-      animateHnswPath(data.traversalPath);
+      animateHnswPath(data.traversalPath||[]);
     }
   } catch (_) {
     alert('Cannot reach Server — Is the Spring Boot backend running on port 8080?');
@@ -851,40 +662,41 @@ function clearSearch() {
   if (clearBtn) {
     clearBtn.style.display = 'none';
   }
-  
+
   hitIds = new Set();
-  queryPt = null;
+  queryPt = null;hoverItem=null;drawFrame();
   searchResults = [];
-  
+
   const resultsContainer = document.getElementById('results');
   if (resultsContainer) {
     resultsContainer.innerHTML = '<div class="empty-placeholder text-[11px] font-label-mono text-outline">Search probe vectors to visualize nearest matching neighbors...</div>';
   }
-  
+
   pushSparklineData(0.0001, 0.0001, 0.0001);
-  
+
   if (activeVisualMode === 'hnsw' && hnswInfoData) {
     renderHnswNetwork(hnswInfoData, selectedHnswLayer);
   }
 }
 
 function renderResults(results) {
+ drawFrame();reveal(document.getElementById("results"));
   const container = document.getElementById('results');
   if (!results || !results.length) {
     container.innerHTML = '<div class="empty-placeholder text-[11px] font-label-mono text-outline">No matching nearest neighbors found.</div>';
     return;
   }
-  
+
   container.innerHTML = results.map((r, i) => {
     const col = COL[r.category] || COL.default;
     return `
-      <div class="p-xs bg-surface-container-low border border-outline-variant/10 hover:border-white/20 transition-all cursor-pointer min-w-[200px] flex flex-col justify-between" onmouseenter="hoverItem={id:${r.id}}" onmouseleave="hoverItem=null">
+      <div class="p-xs bg-surface-container-low border border-outline-variant/10 hover:border-white/20 transition-all cursor-pointer min-w-[200px] flex flex-col justify-between" onmouseenter="hoverItem={id:${r.id}};drawFrame()" onmouseleave="hoverItem=null;drawFrame()">
         <div>
           <div class="flex justify-between items-start mb-xs">
             <span class="font-label-mono text-[10px] text-primary font-bold">ID_${r.id}</span>
             <span class="font-label-mono text-[10px] text-outline">DIST: ${r.distance.toFixed(4)}</span>
           </div>
-          <p class="text-[11px] text-on-surface-variant line-clamp-2 mb-xs">${r.metadata}</p>
+          <p class="text-[11px] text-on-surface-variant line-clamp-2 mb-xs">${safeText(r.metadata)}</p>
         </div>
         <div class="flex justify-between items-center mt-xs pt-xs border-t border-outline-variant/10">
           <span class="text-[9px] px-1 border border-outline-variant/30 text-outline font-label-mono uppercase" style="color:${col}; border-color:${col}">${r.category}</span>
@@ -898,7 +710,7 @@ async function addVector() {
   const meta = document.getElementById('addMeta').value.trim();
   const cat = document.getElementById('addCat').value;
   if (!meta) return;
-  
+
   const emb = textToEmbedding(meta + ' ' + cat);
   try {
     await fetch(API + '/insert', {
@@ -930,7 +742,7 @@ async function checkOllamaStatus() {
     const d = await r.json();
     const badge = document.getElementById('ollamaBadge');
     const card = document.getElementById('ollamaStatusCard');
-    
+
     if (d.ollamaAvailable) {
       if (badge) {
         badge.className = 'ml-auto text-[9px] px-1 border border-green-500/30 text-green-500 bg-green-500/5';
@@ -956,7 +768,7 @@ async function checkOllamaStatus() {
           <span style="color:var(--error-col)">ollama pull llama3.2</span>`;
       }
     }
-  } catch (_) {}
+  } catch (_) { document.getElementById('ollamaBadge').textContent='Disconnected';document.querySelector('.status-details').textContent='Start Synapse with ./gradlew bootRun and open the app on the local server.' }
 }
 
 // Drag & Drop
@@ -1002,13 +814,13 @@ function handleInboundFile(file) {
     status.innerHTML = '<span style="color:var(--error-col)">✗ Format unsupported. Only .txt or .md files.</span>';
     return;
   }
-  
+
   const reader = new FileReader();
   reader.onload = function(e) {
     const textContent = e.target.result;
     document.getElementById('docTitle').value = file.name.replace(/\.[^/.]+$/, "");
     document.getElementById('docText').value = textContent;
-    status.innerHTML = `<span class="text-green-500">✓ Loaded ${file.name}! Click Embed to index.</span>`;
+    status.innerHTML = `<span class="text-green-500">✓ Loaded ${safeText(file.name)}! Click Embed to index.</span>`;
   };
   reader.readAsText(file);
 }
@@ -1018,16 +830,16 @@ async function insertDocument() {
   const text = document.getElementById('docText').value.trim();
   const btn = document.getElementById('insertDocBtn');
   const status = document.getElementById('insertStatus');
-  
+
   if (!title || !text) {
     status.textContent = '⚠ Subject title and body content required.';
     return;
   }
-  
+
   btn.disabled = true;
   btn.textContent = 'Vectorizing & Segmenting...';
   status.innerHTML = '<span class="text-outline">Generating vector coordinates via Ollama embeddings...</span>';
-  
+
   try {
     const r = await fetch(API + '/doc/insert', {
       method: 'POST',
@@ -1035,21 +847,21 @@ async function insertDocument() {
       body: JSON.stringify({ title, text })
     });
     const d = await r.json();
-    
+
     if (d.error) {
-      status.innerHTML = `<span style="color:var(--error-col)">✗ Ingestion failed: ${d.error}</span>`;
+      status.innerHTML = `<span style="color:var(--error-col)">✗ Ingestion failed: ${safeText(d.error)}</span>`;
     } else {
       status.innerHTML = `<span class="text-green-500">✓ Segmented into ${d.chunks} chunk(s) · Vector: ${d.dims}-D!</span>`;
       document.getElementById('docTitle').value = '';
       document.getElementById('docText').value = '';
-      
+
       const emb16 = textToEmbedding(title + ' ' + text);
       await fetch(API + '/insert', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ metadata: title, category: 'doc', embedding: emb16 })
       });
-      
+
       await loadItems();
       loadHnswStats();
       loadDocList();
@@ -1059,7 +871,7 @@ async function insertDocument() {
     status.innerHTML = '<span style="color:var(--error-col)">✗ Network / Ingestion failure</span>';
   }
   btn.disabled = false;
-  btn.textContent = '⚡ Embed & Index Document';
+  btn.textContent = 'Embed and index';
 }
 
 async function loadDocList() {
@@ -1067,26 +879,26 @@ async function loadDocList() {
     const r = await fetch(API + '/doc/list');
     const docs = await r.json();
     document.getElementById('docCountLabel').textContent = docs.length;
-    
+
     const container = document.getElementById('docList');
     if (!docs.length) {
       container.innerHTML = '<div class="empty-placeholder text-[11px] font-label-mono text-outline">No documents indexed.</div>';
       return;
     }
-    
+
     container.innerHTML = docs.map(d => `
       <div class="clinical-border bg-surface-container-lowest p-md flex flex-col gap-md group hover:border-white/40 transition-colors">
         <div class="flex justify-between items-start">
           <div class="flex flex-col">
             <span class="text-[10px] font-label-mono text-outline">ID_${d.id}_VECTOR</span>
-            <h4 class="text-sm font-bold text-white uppercase truncate w-40">${d.title}</h4>
+            <h4 class="text-sm font-bold text-white uppercase truncate w-40">${safeText(d.title)}</h4>
           </div>
           <button class="text-outline hover:text-white" onclick="deleteDoc(${d.id})">
             <span class="material-symbols-outlined text-[18px]">close</span>
           </button>
         </div>
         <p class="text-xs text-on-surface-variant line-clamp-3 leading-relaxed">
-          ${d.preview}
+          ${safeText(d.preview)}
         </p>
         <div class="flex justify-between items-center pt-sm border-t border-outline-variant/15">
           <span class="text-[10px] font-label-mono text-outline uppercase">${d.words} Words</span>
@@ -1120,35 +932,35 @@ if (ragQuestion) {
 
 async function askAI() {
   const question = document.getElementById('ragQuestion').value.trim();
-  if (!question) return;
-  
+  if (!question || document.getElementById('askBtn').disabled) return;
+
   const k = parseInt(document.getElementById('ragK').value);
   const btn = document.getElementById('askBtn');
-  btn.disabled = true;
+  btn.disabled = true; ragQuestion.readOnly=true;
   btn.style.opacity = '0.5';
-  
+
   const history = document.getElementById('chatHistory');
-  
+
   const welcome = history.querySelector('.chat-welcome-screen');
   if (welcome) welcome.remove();
-  
+
   const qDiv = document.createElement('div');
   qDiv.className = 'flex flex-col items-end gap-xs max-w-[80%] ml-auto';
   qDiv.innerHTML = `
     <div class="flex items-center gap-xs text-outline font-label-mono text-[10px]">
-      USER_ID_09
+      You
       <span class="material-symbols-outlined !text-[10px]">person</span>
     </div>
     <div class="bg-surface-container-high p-sm border border-outline-variant/20 text-on-surface font-body-md q-text"></div>`;
   qDiv.querySelector('.q-text').textContent = question;
   history.appendChild(qDiv);
-  
+
   const thinkDiv = document.createElement('div');
   thinkDiv.className = 'flex flex-col items-start gap-xs';
   thinkDiv.innerHTML = `
     <div class="flex items-center gap-xs text-primary font-label-mono text-[10px]">
       <span class="material-symbols-outlined !text-[10px]" style="font-variation-settings: 'FILL' 1;">neurology</span>
-      SYNAPSE_NODE_01
+      Synapse
     </div>
     <div class="flex items-center gap-sm">
       <div class="text-on-surface font-body-md italic opacity-50">
@@ -1158,9 +970,9 @@ async function askAI() {
     </div>`;
   history.appendChild(thinkDiv);
   history.scrollTop = history.scrollHeight;
-  
+
   const startTs = Date.now();
-  
+
   fetch(API + '/doc/search', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -1206,7 +1018,7 @@ async function askAI() {
       });
     }
   }).catch(() => {});
-  
+
   try {
     const r = await fetch(API + '/doc/ask', {
       method: 'POST',
@@ -1215,49 +1027,49 @@ async function askAI() {
     });
     const d = await r.json();
     thinkDiv.remove();
-    
+
     const latMs = Date.now() - startTs;
     document.getElementById('latencyIndicator').textContent = `${latMs}ms`;
-    
+
     const aDiv = document.createElement('div');
     aDiv.className = 'flex flex-col items-start gap-xs max-w-[85%]';
-    
+
     if (d.error) {
       const isOllamaOffline = d.error.toLowerCase().includes("ollama");
-      const errMsg = isOllamaOffline 
+      const errMsg = isOllamaOffline
         ? `Ollama server is currently offline.\n\nTo enable full local AI capabilities:\n1. Download and install Ollama from https://ollama.com\n2. Open your terminal and run:\n   ollama pull nomic-embed-text\n   ollama pull llama3.2\n3. Launch the Ollama application and refresh this page!`
         : d.error;
-      
+
       aDiv.innerHTML = `
         <div class="flex items-center gap-xs text-primary font-label-mono text-[10px]">
           <span class="material-symbols-outlined !text-[10px]" style="font-variation-settings: 'FILL' 1;">neurology</span>
-          SYSTEM_ALERT
+          Connection issue
         </div>
-        <div class="bg-surface-container-lowest p-sm border border-outline-variant/40 text-on-surface font-body-md relative" style="color:var(--error-col); white-space:pre-wrap;">${errMsg}</div>`;
+        <div class="bg-surface-container-lowest p-sm border border-outline-variant/40 text-on-surface font-body-md relative" style="color:var(--error-col); white-space:pre-wrap;">${safeText(errMsg)}</div>`;
       history.appendChild(aDiv);
     } else {
       aDiv.innerHTML = `
         <div class="flex items-center gap-xs text-primary font-label-mono text-[10px]">
           <span class="material-symbols-outlined !text-[10px]" style="font-variation-settings: 'FILL' 1;">neurology</span>
-          ${d.model || 'Local Model'}
+          ${safeText(d.model || 'Local Model')}
         </div>
         <div class="bg-surface-container-lowest p-sm border border-outline-variant/40 text-on-surface font-body-md relative">
           <div class="mb-sm text-content" id="typeTarget"></div>
           <div class="flex flex-wrap gap-xs mt-sm pt-sm border-t border-outline-variant/10">
             ${d.contexts.map((c, i) => `
               <div class="relative group">
-                <div class="flex items-center gap-xs px-xs py-[2px] bg-surface-container border border-outline-variant/20 text-outline font-label-mono text-[10px] cursor-pointer hover:border-primary transition-colors" onclick="toggleCtx(${i})">
+                <div class="flex items-center gap-xs px-xs py-[2px] bg-surface-container border border-outline-variant/20 text-outline font-label-mono text-[10px] cursor-pointer hover:border-primary transition-colors" role="button" tabindex="0" onkeydown="if(event.key==='Enter')this.click()" onclick="this.nextElementSibling.classList.toggle('hidden')">
                   <span class="material-symbols-outlined !text-[12px]">description</span>
-                  #${i + 1} ${c.title} (dist: ${c.distance.toFixed(3)})
+                  #${i + 1} ${safeText(c.title)} (dist: ${c.distance.toFixed(3)})
                 </div>
-                <div class="hidden absolute bottom-full left-0 mb-xs w-72 p-xs bg-surface-container-highest border border-outline-variant/30 text-on-surface text-[10px] z-50 rounded" id="ctx-${i}">
-                  ${c.text}
+                <div class="hidden absolute bottom-full left-0 mb-xs w-72 p-xs bg-surface-container-highest border border-outline-variant/30 text-on-surface text-[10px] z-50 rounded" data-source>
+                  ${safeText(c.text)}
                 </div>
               </div>`).join('')}
           </div>
         </div>`;
       history.appendChild(aDiv);
-      
+
       const target = aDiv.querySelector('#typeTarget');
       target.classList.add('typing');
       const fullText = d.answer;
@@ -1268,9 +1080,9 @@ async function askAI() {
           target.classList.remove('typing');
           return;
         }
-        const chunk = fullText.slice(textIdx, textIdx + 3);
+        const chunk = quiet()?fullText.slice(textIdx):fullText.slice(textIdx, textIdx + 3);
         target.textContent += chunk;
-        textIdx += 3;
+        textIdx += chunk.length;
         history.scrollTop = history.scrollHeight;
       }, 18);
     }
@@ -1281,19 +1093,19 @@ async function askAI() {
     err.innerHTML = `
       <div class="flex items-center gap-xs text-primary font-label-mono text-[10px]">
         <span class="material-symbols-outlined !text-[10px]" style="font-variation-settings: 'FILL' 1;">neurology</span>
-        SYSTEM_ALERT
+        Connection issue
       </div>
       <div class="bg-surface-container-lowest p-sm border border-outline-variant/40 text-on-surface font-body-md relative" style="color:var(--error-col)">
         Unable to reach the Spring Boot backend. Please verify your server is running on port 8080!
       </div>`;
     history.appendChild(err);
   }
-  
+
   document.getElementById('ragQuestion').value = '';
   document.getElementById('ragQuestion').style.height = 'auto';
   btn.disabled = false;
   btn.style.opacity = '1';
-  history.scrollTop = history.scrollHeight;
+  history.scrollTop = history.scrollHeight;ragQuestion.readOnly=false;
 }
 
 function toggleCtx(i) {
@@ -1303,6 +1115,7 @@ function toggleCtx(i) {
 
 // ── NAVIGATION & BOOT ──
 function switchTab(name) {
+  document.getElementById('ollamaStatusCard').open=false;
   const tabs = ['rag', 'visualizer', 'docs'];
   tabs.forEach(t => {
     const btn = document.getElementById('tabBtn-' + t);
@@ -1317,14 +1130,14 @@ function switchTab(name) {
     if (content) {
       if (t === name) {
         content.classList.remove('hidden');
-        content.classList.add('flex');
+        content.classList.add('flex');reveal(content);
       } else {
         content.classList.remove('flex');
         content.classList.add('hidden');
       }
     }
   });
-  
+
   if (name === 'docs') loadDocList();
   if (name === 'visualizer') {
     setTimeout(() => {
@@ -1338,10 +1151,11 @@ function switchTab(name) {
 
 function switchVisualMode(mode) {
   activeVisualMode = mode;
-  
+  if(mode==='pca'){setPicker(allItems);readout.textContent='Select a point to inspect it. Lines connect vectors above the cosine threshold.';reveal(sc)}
+
   const pcaBtn = document.getElementById('btnToolbarPca');
   const hnswBtn = document.getElementById('btnToolbarHnsw');
-  
+
   if (pcaBtn) {
     if (mode === 'pca') {
       pcaBtn.className = "p-xs border border-white font-label-mono text-[10px] text-primary outline-none";
@@ -1349,11 +1163,7 @@ function switchVisualMode(mode) {
       pcaBtn.className = "p-xs border border-outline-variant/30 font-label-mono text-[10px] text-outline hover:border-white transition-colors outline-none";
     }
   }
-  
-  if (mode === 'hnsw' && hnswInfoData) {
-    renderHnswNetwork(hnswInfoData, selectedHnswLayer);
-  }
-  
+
   if (hnswBtn) {
     if (mode === 'hnsw') {
       hnswBtn.className = "p-xs border border-white font-label-mono text-[10px] text-primary outline-none";
@@ -1361,11 +1171,11 @@ function switchVisualMode(mode) {
       hnswBtn.className = "p-xs border border-outline-variant/30 font-label-mono text-[10px] text-outline hover:border-white transition-colors outline-none";
     }
   }
-  
+
   document.getElementById('pcaWrapper').style.display = mode === 'pca' ? 'block' : 'none';
   document.getElementById('hnswNetworkWrapper').style.display = mode === 'hnsw' ? 'block' : 'none';
   document.getElementById('hnswLayerSelector').style.display = mode === 'hnsw' ? 'flex' : 'none';
-  
+
   if (mode === 'pca') {
     setTimeout(resize, 40);
   }
@@ -1397,20 +1207,32 @@ document.body.classList.remove('light-theme');
 htmlEl.classList.remove('light');
 htmlEl.classList.add('dark');
 
-COL.cs = '#00f3ff';
-COL.math = '#00ff88';
-COL.food = '#ff9f00';
-COL.sports = '#d600ff';
-COL.doc = '#ff0077';
+COL.cs = '#ffffff';
+COL.math = '#bbbbbb';
+COL.food = '#888888';
+COL.sports = '#dddddd';
+COL.doc = '#999999';
 COL.default = '#a0a0a0';
 
-DIM_COL[0] = DIM_COL[1] = DIM_COL[2] = DIM_COL[3] = '#00f3ff';
-DIM_COL[4] = DIM_COL[5] = DIM_COL[6] = DIM_COL[7] = '#00ff88';
-DIM_COL[8] = DIM_COL[9] = DIM_COL[10] = DIM_COL[11] = '#ff9f00';
-DIM_COL[12] = DIM_COL[13] = DIM_COL[14] = DIM_COL[15] = '#d600ff';
+DIM_COL[0] = DIM_COL[1] = DIM_COL[2] = DIM_COL[3] = '#ffffff';
+DIM_COL[4] = DIM_COL[5] = DIM_COL[6] = DIM_COL[7] = '#bbbbbb';
+DIM_COL[8] = DIM_COL[9] = DIM_COL[10] = DIM_COL[11] = '#888888';
+DIM_COL[12] = DIM_COL[13] = DIM_COL[14] = DIM_COL[15] = '#dddddd';
 
 resize();
 drawFrame();
 loadItems().then(loadHnswStats);
 checkOllamaStatus();
 setInterval(checkOllamaStatus, 8000);
+
+reveal(document.querySelector('.chat-welcome-screen'))
+document.getElementById('nodePicker').onchange=e=>{
+ if(!e.target.value)return
+ const id=Number(e.target.value);inspect(id);hoverItem=allItems.find(a=>a.id===id)
+ if(activeVisualMode==='hnsw'&&visNetworkInstance?.body.data.nodes.get(id))visNetworkInstance.selectNodes([id])
+ else drawFrame()
+}
+function setPicker(items){
+ const picker=document.getElementById('nodePicker')
+ picker.replaceChildren(new Option('Inspect node',''),...items.map(n=>new Option('#'+n.id+' · '+n.category,n.id)))
+}
